@@ -1,12 +1,60 @@
-# WTI Crude Oil Forecasting: Econometrics vs Machine Learning
+# WTI Crude Oil Forecasting — econometrics vs machine learning
 
-Can machine learning beat a simple benchmark on oil prices? This project compares ARIMA, Ridge, Random Forest, XGBoost and an LSTM on 5,000 daily WTI observations (January 1987 to December 2006).
+![Python](https://img.shields.io/badge/python-3-blue)
+![Data](https://img.shields.io/badge/data-5%2C000%20trading%20days-lightgrey)
+![Models](https://img.shields.io/badge/models-5%20vs%20naive%20benchmark-orange)
 
-**Short answer: no.** None of the models beats a naive forecast out of sample, which is consistent with weak-form market efficiency.
+Can machine learning **beat a simple benchmark** on oil prices? This project compares ARIMA, Ridge,
+Random Forest, XGBoost and an LSTM on 5,000 daily WTI observations, from January 1987 to December 2006.
+
+**Short answer: no.** None of the models beats a naive forecast out of sample, which is consistent with
+weak-form market efficiency.
+
+| Family | Models | What they forecast |
+|---|---|---|
+| **Benchmark** | Last known price, zero return | Next-day price and return |
+| **Econometrics** | ARIMA(1,1,0) | Next-day price |
+| **Machine learning** | Ridge, Random Forest, XGBoost | Next-day log return |
+| **Deep learning** | LSTM | Next-day log return |
+
+> A forecast with an error below 2% looks impressive, until "tomorrow = today" gets the same score.
 
 ![ARIMA one-step-ahead forecast](images/arima_forecast.png)
 
-The forecast above looks accurate, but it is almost identical to repeating the last known price. That is why every model is compared with a benchmark.
+---
+
+## Contents
+
+- [What it does](#what-it-does)
+- [Quick start](#quick-start)
+- [Results](#results)
+- [Key takeaways](#key-takeaways)
+- [Architecture](#architecture)
+- [Project structure](#project-structure)
+- [Design choices and limitations](#design-choices-and-limitations)
+
+## What it does
+
+- **Data preparation** on real trading days only.
+- **Time series analysis**: stationarity (ADF), seasonality, ACF and PACF.
+- **ARIMA** fitted on the training set, then one-step-ahead forecasts.
+- **Feature engineering**: 10 lagged returns, 5 and 20-day moving averages, 20-day volatility.
+- **Out-of-sample evaluation** of every model against a naive benchmark.
+- **Diagnosis** of the Random Forest failure, with and without price-level features.
+
+## Quick start
+
+```bash
+git clone https://github.com/alexisgardy8-design/ML_price_modeling.git
+cd ML_price_modeling
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+jupyter notebook price_modeling.ipynb
+```
+
+The data comes from this [Kaggle dataset](https://www.kaggle.com/datasets/tarique7/daily-crude-price-dataset)
+and is included in the repository. LSTM results may vary slightly with the hardware.
 
 ## Results
 
@@ -30,36 +78,47 @@ The forecast above looks accurate, but it is almost identical to repeating the l
 
 ## Key takeaways
 
-- **Always use a benchmark.** A MAPE of 1.76% looks impressive until the naive forecast gets the same score.
-- **Tree-based models cannot extrapolate.** On 65% of the test days, the 20-day average price was above its training maximum. Removing the two price-level features cut the Random Forest error by about 75%.
+- **Always use a benchmark.** A MAPE of 1.76% means nothing until the naive forecast is measured too.
+- **Tree-based models cannot extrapolate.** On 65% of the test days, the 20-day average price was above
+  its training maximum. Removing the two price-level features cut the Random Forest error by about 75%.
 - **Complexity did not pay off** with past prices as the only information.
 
-## Method
+## Architecture
 
-1. Data cleaning, on trading days only
-2. Stationarity (ADF), seasonality, ACF and PACF
-3. ARIMA fitted on the training set, then one-step-ahead forecasts
-4. Features: 10 lagged returns, 5 and 20-day moving averages, 20-day volatility
-5. Chronological train / test split, scalers fitted on the training set only
-6. Comparison with naive benchmarks
-
-## Run it
-
-```bash
-git clone https://github.com/alexisgardy8-design/ML_price_modeling.git
-cd ML_price_modeling
-pip install -r requirements.txt
-jupyter notebook price_modeling.ipynb
+```mermaid
+flowchart LR
+    A[WTI prices<br/>1987-2006] --> B[Cleaning]
+    B --> C[Stationarity,<br/>ACF and PACF]
+    C --> D[ARIMA on log prices]
+    B --> E[Lagged returns, moving<br/>averages, volatility]
+    E --> F[Ridge, Random Forest,<br/>XGBoost, LSTM]
+    D --> G[Out-of-sample<br/>comparison]
+    F --> G
+    N[Naive benchmarks] --> G
 ```
 
-The data comes from this [Kaggle dataset](https://www.kaggle.com/datasets/tarique7/daily-crude-price-dataset) and is included in the repository. LSTM results may vary slightly with the hardware.
+## Project structure
 
-## Limitations
+```text
+price_modeling.ipynb   full study, from the raw data to the conclusion
+data/                  daily WTI prices
+images/                figure used in this README
+requirements.txt       Python dependencies
+```
 
-- One asset, one period and a single train / test split.
-- No external variables such as inventories, the US dollar or the futures curve.
-- The LSTM receives a single time step, so it does not fully use its sequential structure.
+## Design choices and limitations
 
-## Authors
+Choices a reviewer is likely to ask about:
 
-Alexis Gardy and Rayan Garch, ESILV. Educational project, not investment advice.
+- **Trading days only.** Filling weekends would create artificial zero returns and flatter the scores.
+- **Chronological split.** Scalers are fitted on the training set only, so nothing leaks from the test.
+- **No MAPE on returns.** It explodes when the true return is close to zero.
+- **One asset, one period, one split.** The conclusion should not be generalised to every market.
+- **No external variables**, such as inventories, the US dollar or the futures curve.
+- **Single time step for the LSTM**, so it does not fully use its sequential structure.
+
+Possible next steps: forecast volatility instead of returns, add external variables and use walk-forward validation.
+
+---
+
+*Project by Alexis Gardy and Rayan Garch, ESILV. Educational project, not investment advice.*
